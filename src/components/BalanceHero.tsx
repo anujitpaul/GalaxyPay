@@ -1,0 +1,109 @@
+import { ArrowDownLeft, ArrowUpRight, Check, Copy, Wallet } from 'lucide-react'
+import { TokenUSDC } from '@web3icons/react'
+import { useState } from 'react'
+import { copyText, formatUsdcDisplay, shortAddress } from '@/lib/format'
+import { CHAIN_NAME } from '@/lib/network'
+
+interface BalanceHeroProps {
+  address?: string
+  balanceRaw?: bigint
+  loading: boolean
+  balanceError: boolean
+  wrongNetwork: boolean
+  connecting: boolean
+  hasWallet: boolean
+  walletError: string | null
+  onConnect: () => void
+  onSend: () => void
+  onReceive: () => void
+}
+
+export function BalanceHero(props: BalanceHeroProps) {
+  const { address, balanceRaw, loading, balanceError, wrongNetwork, connecting, hasWallet, walletError, onConnect, onSend, onReceive } = props
+  const [copied, setCopied] = useState(false)
+  const connected = Boolean(address)
+
+  const copy = async () => {
+    if (!address) return
+    if (await copyText(address)) {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    }
+  }
+
+  return (
+    <section
+      className="relative overflow-hidden rounded-3xl p-6 text-white sm:p-7"
+      style={{ background: 'var(--hero)', boxShadow: '0 28px 60px -28px rgba(60,50,200,0.7)' }}
+      aria-label="USDC balance"
+    >
+      <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full opacity-40 blur-3xl" style={{ background: '#7a4dff' }} />
+      <div aria-hidden className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full opacity-30 blur-3xl" style={{ background: '#2f8bff' }} />
+      <svg aria-hidden className="pointer-events-none absolute right-5 top-5 opacity-30" width="120" height="120" viewBox="0 0 120 120" fill="none">
+        <ellipse cx="60" cy="60" rx="52" ry="18" transform="rotate(-24 60 60)" stroke="white" strokeWidth="1" />
+        <ellipse cx="60" cy="60" rx="34" ry="12" transform="rotate(-24 60 60)" stroke="white" strokeWidth="1" />
+        <circle cx="104" cy="38" r="3" fill="white" />
+      </svg>
+
+      <div className="relative">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase" style={{ letterSpacing: '0.08em', color: 'rgba(255,255,255,0.75)' }}>
+          <TokenUSDC variant="branded" size={18} />
+          USDC balance
+        </div>
+
+        {connected ? (
+          <>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="display text-5xl font-bold tabular-nums sm:text-6xl">
+                {balanceRaw !== undefined ? formatUsdcDisplay(balanceRaw) : loading ? '...' : '--'}
+              </span>
+              <span className="text-lg font-medium" style={{ color: 'rgba(255,255,255,0.7)' }}>
+                USDC
+              </span>
+            </div>
+            <p className="mt-1 text-xs" style={{ color: 'rgba(255,255,255,0.7)' }}>
+              {balanceError ? 'Balance could not be loaded from the RPC. Retrying...' : wrongNetwork ? `Switch to ${CHAIN_NAME} to see your balance` : `Live from ${CHAIN_NAME}`}
+            </p>
+
+            <button
+              type="button"
+              onClick={copy}
+              className="mono mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs transition-colors hover:bg-white/10"
+              style={{ border: '1px solid rgba(255,255,255,0.22)' }}
+              aria-label="Copy wallet address"
+            >
+              {shortAddress(address as string, 8, 6)}
+              {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+            </button>
+
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button type="button" className="btn-light" onClick={onSend} disabled={wrongNetwork}>
+                <ArrowUpRight className="size-4" /> Send
+              </button>
+              <button type="button" className="btn-glass" onClick={onReceive} disabled={wrongNetwork}>
+                <ArrowDownLeft className="size-4" /> Receive
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h1 className="display mt-3 text-balance text-3xl font-bold sm:text-4xl">Send and receive USDC across the galaxy.</h1>
+            <p className="mt-2 max-w-sm text-pretty text-sm" style={{ color: 'rgba(255,255,255,0.78)' }}>
+              Connect MetaMask to see your live USDC balance on {CHAIN_NAME}. GalaxyPay never asks for your keys or seed phrase.
+            </p>
+            <button type="button" onClick={onConnect} disabled={connecting} className="btn-light mt-6 w-full sm:w-auto">
+              <Wallet className="size-4" />
+              {connecting ? 'Check MetaMask...' : hasWallet ? 'Connect MetaMask' : 'Install MetaMask to connect'}
+            </button>
+          </>
+        )}
+
+        {walletError && (
+          <p role="alert" className="mt-4 rounded-xl px-3 py-2 text-xs" style={{ background: 'rgba(255,90,120,0.22)', border: '1px solid rgba(255,140,160,0.5)' }}>
+            {walletError}
+          </p>
+        )}
+      </div>
+    </section>
+  )
+}
