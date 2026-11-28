@@ -1,6 +1,7 @@
 import { LogOut, Moon, Sun, Wallet } from 'lucide-react'
 import { Logo } from '@/components/Logo'
 import { shortAddress } from '@/lib/format'
+import { CHAIN_NAME } from '@/lib/network'
 
 interface HeaderProps {
   theme: 'dark' | 'light'
@@ -9,9 +10,11 @@ interface HeaderProps {
   connecting: boolean
   onConnect: () => void
   onDisconnect: () => void
+  /** Live network state of the connected wallet. */
+  network?: 'idle' | 'ok' | 'wrong'
 }
 
-export function Header({ theme, onToggleTheme, address, connecting, onConnect, onDisconnect }: HeaderProps) {
+export function Header({ theme, onToggleTheme, address, connecting, onConnect, onDisconnect, network = 'idle' }: HeaderProps) {
   return (
     <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
       <Logo />
@@ -26,6 +29,17 @@ export function Header({ theme, onToggleTheme, address, connecting, onConnect, o
         </button>
         {address ? (
           <div className="flex items-center gap-2">
+            {network !== 'idle' && (
+              <span
+                className="inner inline-flex min-h-[44px] items-center gap-2 px-3 text-xs font-semibold"
+                style={{ color: 'var(--ink-2)' }}
+                role="status"
+                aria-label={network === 'ok' ? `Connected to ${CHAIN_NAME}` : 'Wrong network'}
+              >
+                <span className="size-2 rounded-full" style={{ background: network === 'ok' ? 'var(--success)' : 'var(--warn)' }} />
+                <span className="hidden sm:inline">{network === 'ok' ? CHAIN_NAME : 'Wrong network'}</span>
+              </span>
+            )}
             <span className="inner mono hidden items-center px-3 py-2.5 text-xs sm:flex" style={{ color: 'var(--ink-2)' }}>
               {shortAddress(address)}
             </span>

@@ -158,10 +158,10 @@ export function AssistantButton({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label="Open payment assistant"
-      className="fixed bottom-4 right-4 z-40 inline-flex min-h-[48px] items-center gap-2 rounded-full px-4 text-sm font-semibold text-white transition-transform active:scale-95"
-      style={{ background: 'var(--grad)', boxShadow: '0 14px 34px -12px rgba(88,70,240,0.85)' }}
+      className="fixed right-4 z-40 inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-2 rounded-full px-3.5 text-sm font-semibold text-white transition-transform hover:scale-[1.03] active:scale-95 sm:px-4"
+      style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))', background: 'var(--grad)', boxShadow: '0 14px 34px -12px rgba(88,70,240,0.85)' }}
     >
-      <Sparkles className="size-4" /> Assistant
+      <Sparkles className="size-4" /> <span className="hidden sm:inline">Assistant</span>
     </button>
   )
 }

@@ -1,5 +1,5 @@
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, Copy, Wallet } from 'lucide-react'
-import { TokenUSDC } from '@web3icons/react'
+import { TokenEURC, TokenUSDC } from '@web3icons/react'
 import { useState } from 'react'
 import { copyText, formatUsdcDisplay, shortAddress } from '@/lib/format'
 import { CHAIN_NAME } from '@/lib/network'
@@ -7,6 +7,8 @@ import { CHAIN_NAME } from '@/lib/network'
 interface BalanceHeroProps {
   address?: string
   balanceRaw?: bigint
+  /** EURC balance, shown as a quiet secondary line. */
+  eurcRaw?: bigint
   loading: boolean
   balanceError: boolean
   wrongNetwork: boolean
@@ -20,7 +22,7 @@ interface BalanceHeroProps {
 }
 
 export function BalanceHero(props: BalanceHeroProps) {
-  const { address, balanceRaw, loading, balanceError, wrongNetwork, connecting, hasWallet, walletError, onConnect, onSend, onReceive, onSwap } = props
+  const { address, balanceRaw, eurcRaw, loading, balanceError, wrongNetwork, connecting, hasWallet, walletError, onConnect, onSend, onReceive, onSwap } = props
   const [copied, setCopied] = useState(false)
   const connected = Boolean(address)
 
@@ -55,9 +57,13 @@ export function BalanceHero(props: BalanceHeroProps) {
         {connected ? (
           <>
             <div className="mt-3 flex items-baseline gap-2">
-              <span className="display text-5xl font-bold tabular-nums sm:text-6xl">
-                {balanceRaw !== undefined ? formatUsdcDisplay(balanceRaw) : loading ? '...' : '--'}
-              </span>
+              {balanceRaw === undefined && loading ? (
+                <span className="skeleton inline-block h-12 w-48 sm:h-14" role="status" aria-label="Loading balance" />
+              ) : (
+                <span key={balanceRaw?.toString() ?? 'none'} className="rise display text-5xl font-bold tabular-nums sm:text-6xl">
+                  {balanceRaw !== undefined ? formatUsdcDisplay(balanceRaw) : '--'}
+                </span>
+              )}
               <span className="text-lg font-medium" style={{ color: 'rgba(255,255,255,0.7)' }}>
                 USDC
               </span>
@@ -66,10 +72,17 @@ export function BalanceHero(props: BalanceHeroProps) {
               {balanceError ? 'Balance could not be loaded from the RPC. Retrying...' : wrongNetwork ? `Switch to ${CHAIN_NAME} to see your balance` : `Live from ${CHAIN_NAME}`}
             </p>
 
+            {eurcRaw !== undefined && !wrongNetwork && (
+              <p className="mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium tabular-nums" style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)' }}>
+                <TokenEURC variant="branded" size={16} />
+                {formatUsdcDisplay(eurcRaw)} EURC
+              </p>
+            )}
+
             <button
               type="button"
               onClick={() => void copy()}
-              className="mono mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs transition-colors hover:bg-white/10"
+              className="mono mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs transition-colors hover:bg-white/10"
               style={{ border: '1px solid rgba(255,255,255,0.22)' }}
               aria-label="Copy wallet address"
             >
@@ -95,6 +108,17 @@ export function BalanceHero(props: BalanceHeroProps) {
             <p className="mt-2 max-w-sm text-pretty text-sm" style={{ color: 'rgba(255,255,255,0.78)' }}>
               Connect MetaMask to see your live USDC balance on {CHAIN_NAME}. GalaxyPay never asks for your keys or seed phrase.
             </p>
+            <ul className="mt-5 flex flex-wrap gap-2 text-xs font-medium" aria-label="What you can do">
+              {[
+                { icon: ArrowUpRight, label: 'Send USDC' },
+                { icon: ArrowDownLeft, label: 'Receive with QR' },
+                { icon: ArrowLeftRight, label: 'Swap USDC and EURC' },
+              ].map(({ icon: Icon, label }) => (
+                <li key={label} className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5" style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)' }}>
+                  <Icon className="size-3.5" /> {label}
+                </li>
+              ))}
+            </ul>
             <button type="button" onClick={onConnect} disabled={connecting} className="btn-light mt-6 w-full sm:w-auto">
               <Wallet className="size-4" />
               {connecting ? 'Check MetaMask...' : hasWallet ? 'Connect MetaMask' : 'Install MetaMask to connect'}

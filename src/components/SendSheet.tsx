@@ -269,6 +269,20 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
                   Max
                 </button>
               </div>
+              <div className="mt-1 flex gap-2" role="group" aria-label="Quick amounts">
+                {[25, 50, 75].map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    disabled={balanceRaw === undefined || balanceRaw === 0n}
+                    onClick={() => balanceRaw !== undefined && setAmount(formatUsdc((balanceRaw * BigInt(pct)) / 100n))}
+                    className="min-h-[36px] flex-1 rounded-xl text-xs font-semibold tabular-nums transition-colors hover:border-[var(--focus)] disabled:opacity-40"
+                    style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--ink-2)' }}
+                  >
+                    {pct}%
+                  </button>
+                ))}
+              </div>
             </div>
             {parsed.error && <FieldError>{parsed.error}</FieldError>}
             {insufficient && balanceRaw !== undefined && <FieldError>Insufficient USDC. You have {formatUsdcDisplay(balanceRaw)} USDC.</FieldError>}
@@ -333,7 +347,8 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
       {step === 'tx' && hash && parsed.value && to && (
         <div className="flex flex-col items-center text-center">
           <div
-            className="flex size-16 items-center justify-center rounded-full"
+            key={confirmed ? 'ok' : reverted ? 'fail' : 'wait'}
+            className={`flex size-16 items-center justify-center rounded-full ${confirmed || reverted ? 'pop' : ''}`}
             style={{
               background: `color-mix(in srgb, ${confirmed ? 'var(--success)' : reverted ? 'var(--danger)' : 'var(--focus)'} 18%, transparent)`,
               color: confirmed ? 'var(--success)' : reverted ? 'var(--danger)' : 'var(--focus)',

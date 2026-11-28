@@ -9,6 +9,7 @@ import { SendSheet } from '@/components/SendSheet'
 import { AssistantButton, AssistantSheet } from '@/components/assistant/AssistantSheet'
 import { SwapSheet } from '@/components/swap/SwapSheet'
 import { useTheme } from '@/hooks/useTheme'
+import { useTokenBalances } from '@/hooks/useTokenBalances'
 import { useUsdcBalance } from '@/hooks/useUsdcBalance'
 import { useWallet } from '@/hooks/useWallet'
 import { historyKey } from '@/hooks/useHistory'
@@ -27,6 +28,7 @@ export default function App() {
   const wallet = useWallet()
   const queryClient = useQueryClient()
   const balance = useUsdcBalance(wallet.address)
+  const { balances: tokenBalances } = useTokenBalances(wallet.address)
   const [panel, setPanel] = useState<Panel>(null)
   const [sendPrefill, setSendPrefill] = useState<SendPrefill | undefined>()
   const [swapPrefill, setSwapPrefill] = useState<SwapPrefill | undefined>()
@@ -61,10 +63,12 @@ export default function App() {
         connecting={wallet.isConnecting || wallet.isReconnecting}
         onConnect={() => void wallet.connect()}
         onDisconnect={wallet.disconnect}
+        network={!wallet.isConnected ? 'idle' : wallet.wrongNetwork ? 'wrong' : 'ok'}
       />
 
       <main className="mx-auto grid w-full max-w-5xl gap-5 px-4 sm:px-6 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-2">
+          <div className="rise" style={{ '--i': 0 } as React.CSSProperties}>
           <BalanceHero
             address={wallet.address}
             balanceRaw={wallet.wrongNetwork ? undefined : balance.raw}
@@ -78,11 +82,15 @@ export default function App() {
             onSend={() => setPanel('send')}
             onReceive={() => setPanel('receive')}
             onSwap={() => setPanel('swap')}
+            eurcRaw={tokenBalances.EURC}
           />
-          <NetworkStatus isConnected={wallet.isConnected} wrongNetwork={wallet.wrongNetwork} switching={wallet.isSwitching} onSwitch={() => void wallet.switchNetwork()} />
+          </div>
+          <div className="rise" style={{ '--i': 1 } as React.CSSProperties}>
+            <NetworkStatus isConnected={wallet.isConnected} wrongNetwork={wallet.wrongNetwork} switching={wallet.isSwitching} onSwitch={() => void wallet.switchNetwork()} />
+          </div>
         </div>
 
-        <div className="lg:col-span-3">
+        <div className="rise lg:col-span-3" style={{ '--i': 2 } as React.CSSProperties}>
           <History address={wallet.address} />
         </div>
       </main>

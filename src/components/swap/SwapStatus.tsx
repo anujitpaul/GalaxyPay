@@ -91,7 +91,7 @@ function Line({ label, children }: { label: string; children: React.ReactNode })
 function Badge({ tone, children }: { tone: 'focus' | 'success' | 'danger' | 'warn'; children: React.ReactNode }) {
   const c = `var(--${tone})`
   return (
-    <div className="flex size-16 items-center justify-center rounded-full" style={{ background: `color-mix(in srgb, ${c} 18%, transparent)`, color: c }}>
+    <div className="pop flex size-16 items-center justify-center rounded-full" style={{ background: `color-mix(in srgb, ${c} 18%, transparent)`, color: c }}>
       {children}
     </div>
   )

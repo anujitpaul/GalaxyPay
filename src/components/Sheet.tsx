@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useDragControls } from 'framer-motion'
 import { X } from 'lucide-react'
 
 interface SheetProps {
@@ -11,8 +11,10 @@ interface SheetProps {
   children: ReactNode
 }
 
-/** Bottom sheet on mobile, centered dialog on larger screens. */
+/** Bottom sheet on mobile (drag the handle down to dismiss), centered dialog on larger screens. */
 export function Sheet({ open, title, onClose, locked = false, children }: SheetProps) {
+  const controls = useDragControls()
+
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -43,15 +45,30 @@ export function Sheet({ open, title, onClose, locked = false, children }: SheetP
             aria-modal="true"
             aria-label={title}
             className="card relative max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-b-none sm:rounded-b-3xl"
-            style={{ background: 'var(--bg)', backdropFilter: 'none' }}
+            style={{ background: 'var(--bg)', backdropFilter: 'none', paddingBottom: 'env(safe-area-inset-bottom)' }}
             initial={{ y: 40, opacity: 0, scale: 0.98 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 40, opacity: 0, scale: 0.98 }}
             transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+            drag={locked ? false : 'y'}
+            dragListener={false}
+            dragControls={controls}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0, bottom: 0.5 }}
+            onDragEnd={(_, info) => {
+              if (!locked && (info.offset.y > 120 || info.velocity.y > 600)) onClose()
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="h-1" style={{ background: 'var(--grad)' }} />
-            <header className="flex items-center justify-between px-5 pb-1 pt-4">
+            <div
+              className="flex cursor-grab touch-none justify-center pb-1 pt-2.5 sm:hidden"
+              onPointerDown={(e) => controls.start(e)}
+              aria-hidden="true"
+            >
+              <span className="h-1 w-10 rounded-full" style={{ background: 'var(--border)' }} />
+            </div>
+            <header className="flex items-center justify-between px-5 pb-1 pt-1 sm:pt-4">
               <h2 className="display text-xl font-bold" style={{ color: 'var(--ink)' }}>
                 {title}
               </h2>
