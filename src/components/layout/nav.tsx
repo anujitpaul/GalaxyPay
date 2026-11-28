@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CalendarClock, LayoutDashboard, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, CalendarClock, LayoutDashboard, ShieldCheck, Sparkles, Store } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Logo } from '@/components/Logo'
 import { CHAIN_NAME } from '@/lib/network'
@@ -16,14 +16,16 @@ interface SidebarProps {
   active: NavKey
   onNavigate: (key: NavKey) => void
   onOpenSchedule: () => void
+  onOpenMerchant: () => void
   onOpenAssistant: () => void
   network: 'idle' | 'ok' | 'wrong'
 }
 
 /** Fixed sidebar for laptop and desktop (1024px and up). Mobile and tablet use the bottom bar. */
-export function Sidebar({ active, onNavigate, onOpenSchedule, onOpenAssistant, network }: SidebarProps) {
+export function Sidebar({ active, onNavigate, onOpenSchedule, onOpenMerchant, onOpenAssistant, network }: SidebarProps) {
   const tools = [
     { label: 'Recurring payments', icon: CalendarClock, onClick: onOpenSchedule },
+    { label: 'Merchant', icon: Store, onClick: onOpenMerchant },
     { label: 'Assistant', icon: Sparkles, onClick: onOpenAssistant },
   ]
   return (

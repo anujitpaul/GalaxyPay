@@ -10,8 +10,11 @@ import { AssistantButton } from '@/components/assistant/AssistantButton'
 import { BottomNav, Sidebar } from '@/components/layout/nav'
 import { NetworkBanner } from '@/components/layout/NetworkBanner'
 import type { NavKey } from '@/components/layout/nav'
+import { MerchantCard } from '@/components/merchant/MerchantCard'
+import { PayRequestBanner } from '@/components/merchant/PayRequestBanner'
 import { DueBanner, ScheduledPayments } from '@/components/schedules/ScheduledPayments'
 import { useTheme } from '@/hooks/useTheme'
+import { useMerchant } from '@/hooks/useMerchant'
 import { useSchedules } from '@/hooks/useSchedules'
 import { useTokenBalances } from '@/hooks/useTokenBalances'
 import { useUsdcBalance } from '@/hooks/useUsdcBalance'
@@ -19,6 +22,8 @@ import { useWallet } from '@/hooks/useWallet'
 import { historyKey } from '@/hooks/useHistory'
 import { swapHistoryKey } from '@/hooks/useSwapHistory'
 import type { AssistantAction } from '@/lib/assistant'
+import { parsePayLink } from '@/lib/merchant'
+import type { PayLink } from '@/lib/merchant'
 import type { Schedule } from '@/lib/schedules'
 import { CHAIN_NAME } from '@/lib/network'
 import type { SwapSymbol } from '@/lib/swapTokens'
@@ -27,6 +32,7 @@ import type { SwapSymbol } from '@/lib/swapTokens'
 const ReceiveSheet = lazy(() => import('@/components/ReceiveSheet').then((m) => ({ default: m.ReceiveSheet })))
 const SwapSheet = lazy(() => import('@/components/swap/SwapSheet').then((m) => ({ default: m.SwapSheet })))
 const ScheduleSheet = lazy(() => import('@/components/schedules/ScheduleSheet').then((m) => ({ default: m.ScheduleSheet })))
+const MerchantSheet = lazy(() => import('@/components/merchant/MerchantSheet').then((m) => ({ default: m.MerchantSheet })))
 const AssistantSheet = lazy(() => import('@/components/assistant/AssistantSheet').then((m) => ({ default: m.AssistantSheet })))
 
 /** True from the first time `open` is true, so a lazy screen is fetched once and then stays mounted. */
@@ -36,7 +42,7 @@ function useEverOpened(open: boolean) {
   return seen
 }
 
-type Panel = 'send' | 'receive' | 'swap' | 'assistant' | 'schedule' | null
+type Panel = 'send' | 'receive' | 'swap' | 'assistant' | 'schedule' | 'merchant' | null
 
 interface SendPrefill { id: number; to?: string; amount?: string; note?: string; scheduleId?: string }
 interface SwapPrefill { id: number; tokenIn: SwapSymbol; tokenOut: SwapSymbol; amount?: string }
@@ -48,6 +54,10 @@ export default function App() {
   const balance = useUsdcBalance(wallet.address)
   const { balances: tokenBalances } = useTokenBalances(wallet.address)
   const schedules = useSchedules(wallet.address)
+  const merchant = useMerchant(wallet.address)
+  const [merchantTarget, setMerchantTarget] = useState<{ n: number; id?: string }>({ n: 0 })
+  // A payment link opened in this app (customer side). Kept until the user pays or dismisses it.
+  const [payLink, setPayLink] = useState(() => parsePayLink(window.location.search))
   const [panel, setPanel] = useState<Panel>(null)
   const [sendPrefill, setSendPrefill] = useState<SendPrefill | undefined>()
   const [swapPrefill, setSwapPrefill] = useState<SwapPrefill | undefined>()
@@ -71,6 +81,21 @@ export default function App() {
     setPanel('send')
   }
 
+  const openMerchant = (id?: string) => {
+    setMerchantTarget((t) => ({ n: t.n + 1, id }))
+    setPanel('merchant')
+  }
+  const dismissPayLink = () => {
+    setPayLink(null)
+    window.history.replaceState(null, '', window.location.pathname)
+  }
+  // Opens the normal Send form with the merchant's details filled in. The user reviews and confirms.
+  const payMerchantLink = (link: PayLink) => {
+    const note = [link.merchantName, link.ref].filter(Boolean).join(' - ').slice(0, 120)
+    setSendPrefill((p) => ({ id: (p?.id ?? 0) + 1, to: link.to, amount: link.amount, note: note || undefined }))
+    setPanel('send')
+  }
+
   const { refetch: refetchBalance } = balance
   const address = wallet.address
   const onSettled = useCallback(() => {
@@ -83,6 +108,7 @@ export default function App() {
   const everReceive = useEverOpened(panel === 'receive')
   const everSchedule = useEverOpened(panel === 'schedule')
   const everAssistant = useEverOpened(panel === 'assistant')
+  const everMerchant = useEverOpened(panel === 'merchant')
 
   const network = !wallet.isConnected ? 'idle' : wallet.wrongNetwork ? 'wrong' : 'ok'
   const active: NavKey = panel === 'send' || panel === 'receive' || panel === 'swap' ? panel : 'dashboard'
@@ -100,7 +126,7 @@ export default function App() {
 
   return (
     <div className="min-h-dvh lg:pl-64">
-      <Sidebar active={active} onNavigate={navigate} onOpenSchedule={() => setPanel('schedule')} onOpenAssistant={() => setPanel('assistant')} network={network} />
+      <Sidebar active={active} onNavigate={navigate} onOpenSchedule={() => setPanel('schedule')} onOpenMerchant={() => openMerchant()} onOpenAssistant={() => setPanel('assistant')} network={network} />
       <Header
         theme={theme}
         onToggleTheme={toggle}
@@ -117,6 +143,20 @@ export default function App() {
           {wallet.wrongNetwork && (
             <div className="min-w-0 md:col-span-2 lg:col-span-12">
               <NetworkBanner switching={wallet.isSwitching} onSwitch={() => void wallet.switchNetwork()} />
+            </div>
+          )}
+
+          {payLink && (
+            <div className="min-w-0 md:col-span-2 lg:col-span-12">
+              <PayRequestBanner
+                parsed={payLink}
+                now={merchant.now}
+                connected={Boolean(wallet.address)}
+                wrongNetwork={wallet.wrongNetwork}
+                onPay={payMerchantLink}
+                onConnect={() => void wallet.connect()}
+                onDismiss={dismissPayLink}
+              />
             </div>
           )}
 
@@ -162,7 +202,8 @@ export default function App() {
             <History address={wallet.address} />
           </div>
 
-          <div className="rise min-w-0 md:col-span-1 lg:col-span-12 xl:col-span-4" style={stage(4)}>
+          <div className="rise grid min-w-0 content-start gap-4 sm:gap-5 md:col-span-2 md:grid-cols-2 lg:col-span-12 xl:col-span-4 xl:grid-cols-1" style={stage(4)}>
+            <div className="min-w-0">
             <ScheduledPayments
               address={wallet.address}
               schedules={schedules.schedules}
@@ -173,6 +214,17 @@ export default function App() {
               onTogglePause={schedules.setPaused}
               onDelete={schedules.remove}
             />
+            </div>
+            <div className="min-w-0">
+              <MerchantCard
+                address={wallet.address}
+                requests={merchant.requests}
+                now={merchant.now}
+                detection={merchant.detection}
+                onNew={() => openMerchant()}
+                onOpen={(id) => openMerchant(id)}
+              />
+            </div>
           </div>
         </div>
 
@@ -211,6 +263,20 @@ export default function App() {
         )}
         {everReceive && <ReceiveSheet open={panel === 'receive'} onClose={() => setPanel(null)} address={wallet.address} />}
         {everSchedule && <ScheduleSheet open={panel === 'schedule'} onClose={() => setPanel(null)} owner={wallet.address} onSave={schedules.add} />}
+        {everMerchant && (
+          <MerchantSheet
+            open={panel === 'merchant'}
+            onClose={() => setPanel(null)}
+            address={wallet.address}
+            requests={merchant.requests}
+            now={merchant.now}
+            detection={merchant.detection}
+            create={merchant.create}
+            cancel={merchant.cancel}
+            remove={merchant.remove}
+            target={merchantTarget}
+          />
+        )}
         {everAssistant && <AssistantSheet open={panel === 'assistant'} onClose={() => setPanel(null)} address={wallet.address} wrongNetwork={wallet.wrongNetwork} onAction={runAssistantAction} />}
       </Suspense>
       {panel === null && <AssistantButton onClick={() => setPanel('assistant')} />}
