@@ -36,7 +36,7 @@ export function BalanceHero(props: BalanceHeroProps) {
 
   return (
     <section
-      className="relative overflow-hidden rounded-3xl p-6 text-white sm:p-7"
+      className="relative overflow-hidden rounded-3xl p-5 text-white sm:p-7"
       style={{ background: 'var(--hero)', boxShadow: '0 28px 60px -28px rgba(60,50,200,0.7)' }}
       aria-label="USDC balance"
     >
@@ -60,7 +60,7 @@ export function BalanceHero(props: BalanceHeroProps) {
               {balanceRaw === undefined && loading ? (
                 <span className="skeleton inline-block h-12 w-48 sm:h-14" role="status" aria-label="Loading balance" />
               ) : (
-                <span key={balanceRaw?.toString() ?? 'none'} className="rise display text-5xl font-bold tabular-nums sm:text-6xl">
+                <span key={balanceRaw?.toString() ?? 'none'} className="rise display text-[clamp(1.9rem,9vw,3.75rem)] font-bold leading-tight tabular-nums">
                   {balanceRaw !== undefined ? formatUsdcDisplay(balanceRaw) : '--'}
                 </span>
               )}
@@ -72,32 +72,33 @@ export function BalanceHero(props: BalanceHeroProps) {
               {balanceError ? 'Balance could not be loaded from the RPC. Retrying...' : wrongNetwork ? `Switch to ${CHAIN_NAME} to see your balance` : `Live from ${CHAIN_NAME}`}
             </p>
 
-            {eurcRaw !== undefined && !wrongNetwork && (
-              <p className="mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium tabular-nums" style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)' }}>
-                <TokenEURC variant="branded" size={16} />
-                {formatUsdcDisplay(eurcRaw)} EURC
-              </p>
-            )}
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              {eurcRaw !== undefined && !wrongNetwork && (
+                <p className="inline-flex min-h-[44px] items-center gap-2 rounded-full px-3.5 text-xs font-medium tabular-nums" style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)' }}>
+                  <TokenEURC variant="branded" size={16} />
+                  {formatUsdcDisplay(eurcRaw)} EURC
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => void copy()}
+                className="mono inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs transition-colors hover:bg-white/10"
+                style={{ border: '1px solid rgba(255,255,255,0.22)' }}
+                aria-label="Copy wallet address"
+              >
+                {shortAddress(address as string, 8, 6)}
+                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+              </button>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => void copy()}
-              className="mono mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs transition-colors hover:bg-white/10"
-              style={{ border: '1px solid rgba(255,255,255,0.22)' }}
-              aria-label="Copy wallet address"
-            >
-              {shortAddress(address as string, 8, 6)}
-              {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-            </button>
-
-            <div className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-3">
-              <button type="button" className="btn-light" onClick={onSend} disabled={wrongNetwork}>
+            <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 md:hidden">
+              <button type="button" className="btn-light !min-h-[56px] !flex-col !gap-1 !px-2 !text-xs sm:!min-h-[48px] sm:!flex-row sm:!gap-2 sm:!px-5 sm:!text-sm" onClick={onSend} disabled={wrongNetwork}>
                 <ArrowUpRight className="size-4" /> Send
               </button>
-              <button type="button" className="btn-glass" onClick={onReceive} disabled={wrongNetwork}>
+              <button type="button" className="btn-glass !min-h-[56px] !flex-col !gap-1 !px-2 !text-xs sm:!min-h-[48px] sm:!flex-row sm:!gap-2 sm:!px-5 sm:!text-sm" onClick={onReceive} disabled={wrongNetwork}>
                 <ArrowDownLeft className="size-4" /> Receive
               </button>
-              <button type="button" className="btn-glass" onClick={onSwap} disabled={wrongNetwork}>
+              <button type="button" className="btn-glass !min-h-[56px] !flex-col !gap-1 !px-2 !text-xs sm:!min-h-[48px] sm:!flex-row sm:!gap-2 sm:!px-5 sm:!text-sm" onClick={onSwap} disabled={wrongNetwork}>
                 <ArrowLeftRight className="size-4" /> Swap
               </button>
             </div>

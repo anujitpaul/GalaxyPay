@@ -30,15 +30,17 @@ export function DueBanner({ schedules, now, wrongNetwork, onPay }: Pick<Props, '
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center gap-3 rounded-2xl p-3.5 sm:p-4"
+      className="flex flex-col gap-3 rounded-2xl p-3.5 sm:flex-row sm:items-center sm:p-4"
       style={{ background: 'color-mix(in srgb, var(--warn) 14%, transparent)', border: '1px solid color-mix(in srgb, var(--warn) 40%, transparent)' }}
     >
-      <BellRing className="size-5 shrink-0" style={{ color: 'var(--warn)' }} />
-      <p className="min-w-0 flex-1 text-sm" style={{ color: 'var(--ink)' }}>
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+      <BellRing className="mt-0.5 size-5 shrink-0" style={{ color: 'var(--warn)' }} />
+      <p className="min-w-0 flex-1 break-words text-sm" style={{ color: 'var(--ink)' }}>
         <span className="font-semibold">{due.length === 1 ? 'A recurring payment is due' : `${due.length} recurring payments are due`}</span>
         <span style={{ color: 'var(--muted)' }}> {first.amount} USDC to {shortAddress(first.to)}{first.note ? ` (${first.note})` : ''}</span>
       </p>
-      <button type="button" onClick={() => onPay(first)} disabled={wrongNetwork} className="btn-primary !min-h-[44px] text-sm">
+      </div>
+      <button type="button" onClick={() => onPay(first)} disabled={wrongNetwork} className="btn-primary !min-h-[44px] w-full shrink-0 text-sm sm:w-auto">
         Review and pay
       </button>
     </div>
@@ -82,7 +84,7 @@ export function ScheduledPayments({ address, schedules, now, wrongNetwork, onNew
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs" style={{ color: 'var(--muted)' }}>
                   <span>{frequencyLabel(s.frequency)} to</span>
-                  <a href={addressUrl(s.to)} target="_blank" rel="noopener noreferrer" className="mono hover:underline" title={s.to}>{shortAddress(s.to)}</a>
+                  <a href={addressUrl(s.to)} target="_blank" rel="noopener noreferrer" className="mono inline-flex min-h-[28px] items-center hover:underline" title={s.to}>{shortAddress(s.to)}</a>
                   {s.note && <span>({s.note})</span>}
                 </div>
                 {s.last && (

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDownLeft, ArrowLeftRight, ArrowUp, ArrowUpRight, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUp, ArrowUpRight, ShieldCheck } from 'lucide-react'
 import { Sheet } from '@/components/Sheet'
 import { useHistory } from '@/hooks/useHistory'
 import { useSwapHistory } from '@/hooks/useSwapHistory'
@@ -113,7 +113,7 @@ export function AssistantSheet({ open, onClose, address, wrongNetwork, onAction 
               key={s}
               type="button"
               onClick={() => ask(s)}
-              className="min-h-[36px] rounded-full px-3 text-xs font-medium transition-colors hover:border-[var(--focus)]"
+              className="min-h-[44px] rounded-full px-3.5 text-xs font-medium transition-colors hover:border-[var(--focus)]"
               style={{ background: 'var(--surface-2)', border: '1px solid var(--border)', color: 'var(--ink-2)' }}
             >
               {s}
@@ -149,19 +149,5 @@ export function AssistantSheet({ open, onClose, address, wrongNetwork, onAction 
         </p>
       </div>
     </Sheet>
-  )
-}
-
-export function AssistantButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label="Open payment assistant"
-      className="fixed right-4 z-40 inline-flex min-h-[48px] min-w-[48px] items-center justify-center gap-2 rounded-full px-3.5 text-sm font-semibold text-white transition-transform hover:scale-[1.03] active:scale-95 sm:px-4"
-      style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))', background: 'var(--grad)', boxShadow: '0 14px 34px -12px rgba(88,70,240,0.85)' }}
-    >
-      <Sparkles className="size-4" /> <span className="hidden sm:inline">Assistant</span>
-    </button>
   )
 }

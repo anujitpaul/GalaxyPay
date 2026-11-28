@@ -56,9 +56,9 @@ export function ReceiveSheet({ open, onClose, address }: ReceiveSheetProps) {
         <div className="flex flex-col items-center">
           <div className="rounded-3xl bg-white p-3 shadow-lg" style={{ boxShadow: '0 20px 50px -20px rgba(70,60,220,0.55)' }}>
             {qr ? (
-              <img src={qr} alt={`QR code for wallet address ${address}`} width={208} height={208} className="size-52" />
+              <img src={qr} alt={`QR code for wallet address ${address}`} width={208} height={208} className="aspect-square w-[min(13rem,62vw)]" />
             ) : (
-              <div className="flex size-52 items-center justify-center text-xs text-slate-500">{qrFailed ? 'QR code could not be generated' : 'Generating QR...'}</div>
+              <div className="flex aspect-square w-[min(13rem,62vw)] items-center justify-center text-xs text-slate-500">{qrFailed ? 'QR code could not be generated' : 'Generating QR...'}</div>
             )}
           </div>
           <p className="mt-3 text-center text-xs" style={{ color: 'var(--muted)' }}>
@@ -72,7 +72,7 @@ export function ReceiveSheet({ open, onClose, address }: ReceiveSheetProps) {
             </p>
           </div>
 
-          <dl className="mt-3 grid w-full grid-cols-2 gap-3 text-xs">
+          <dl className="mt-3 grid w-full grid-cols-1 gap-3 text-xs min-[380px]:grid-cols-2">
             <div className="inner p-3">
               <dt style={{ color: 'var(--subtle)' }}>Network</dt>
               <dd className="mt-1 text-sm font-semibold" style={{ color: 'var(--ink)' }}>

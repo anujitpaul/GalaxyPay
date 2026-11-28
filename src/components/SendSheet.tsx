@@ -260,7 +260,7 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
                     const v = e.target.value.replace(/,/g, '.')
                     if (v === '' || /^\d*\.?\d*$/.test(v)) setAmount(v)
                   }}
-                  className="display w-full min-w-0 bg-transparent text-4xl font-bold tabular-nums outline-none placeholder:opacity-40"
+                  className="amt-input display min-h-[44px] w-full min-w-0 bg-transparent text-3xl font-bold tabular-nums outline-none placeholder:opacity-40 sm:text-4xl"
                   style={{ color: 'var(--ink)' }}
                 />
                 <span className="text-sm font-semibold" style={{ color: 'var(--subtle)' }}>USDC</span>
@@ -273,7 +273,7 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
                   type="button"
                   disabled={balanceRaw === undefined || balanceRaw === 0n}
                   onClick={() => balanceRaw !== undefined && setAmount(formatUsdc(balanceRaw))}
-                  className="min-h-[44px] px-2 font-semibold disabled:opacity-40"
+                  className="min-h-[44px] min-w-[44px] px-2 font-semibold disabled:opacity-40"
                   style={{ color: 'var(--focus)' }}
                 >
                   Max
@@ -286,7 +286,7 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
                     type="button"
                     disabled={balanceRaw === undefined || balanceRaw === 0n}
                     onClick={() => balanceRaw !== undefined && setAmount(formatUsdc((balanceRaw * BigInt(pct)) / 100n))}
-                    className="min-h-[36px] flex-1 rounded-xl text-xs font-semibold tabular-nums transition-colors hover:border-[var(--focus)] disabled:opacity-40"
+                    className="min-h-[44px] flex-1 rounded-xl text-xs font-semibold tabular-nums transition-colors hover:border-[var(--focus)] disabled:opacity-40"
                     style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--ink-2)' }}
                   >
                     {pct}%

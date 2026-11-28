@@ -1,15 +1,16 @@
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { BalanceHero } from '@/components/BalanceHero'
 import { Header } from '@/components/Header'
 import { History } from '@/components/History'
 import { NetworkStatus } from '@/components/NetworkStatus'
-import { ReceiveSheet } from '@/components/ReceiveSheet'
 import { SendSheet } from '@/components/SendSheet'
-import { AssistantButton, AssistantSheet } from '@/components/assistant/AssistantSheet'
+import { ActionCards } from '@/components/ActionCards'
+import { AssistantButton } from '@/components/assistant/AssistantButton'
+import { BottomNav, Sidebar } from '@/components/layout/nav'
+import { NetworkBanner } from '@/components/layout/NetworkBanner'
+import type { NavKey } from '@/components/layout/nav'
 import { DueBanner, ScheduledPayments } from '@/components/schedules/ScheduledPayments'
-import { ScheduleSheet } from '@/components/schedules/ScheduleSheet'
-import { SwapSheet } from '@/components/swap/SwapSheet'
 import { useTheme } from '@/hooks/useTheme'
 import { useSchedules } from '@/hooks/useSchedules'
 import { useTokenBalances } from '@/hooks/useTokenBalances'
@@ -21,6 +22,19 @@ import type { AssistantAction } from '@/lib/assistant'
 import type { Schedule } from '@/lib/schedules'
 import { CHAIN_NAME } from '@/lib/network'
 import type { SwapSymbol } from '@/lib/swapTokens'
+
+// Heavier, less-used screens load on first open so the dashboard stays fast on phones.
+const ReceiveSheet = lazy(() => import('@/components/ReceiveSheet').then((m) => ({ default: m.ReceiveSheet })))
+const SwapSheet = lazy(() => import('@/components/swap/SwapSheet').then((m) => ({ default: m.SwapSheet })))
+const ScheduleSheet = lazy(() => import('@/components/schedules/ScheduleSheet').then((m) => ({ default: m.ScheduleSheet })))
+const AssistantSheet = lazy(() => import('@/components/assistant/AssistantSheet').then((m) => ({ default: m.AssistantSheet })))
+
+/** True from the first time `open` is true, so a lazy screen is fetched once and then stays mounted. */
+function useEverOpened(open: boolean) {
+  const [seen, setSeen] = useState(open)
+  if (open && !seen) setSeen(true)
+  return seen
+}
 
 type Panel = 'send' | 'receive' | 'swap' | 'assistant' | 'schedule' | null
 
@@ -65,46 +79,90 @@ export default function App() {
     void queryClient.invalidateQueries({ queryKey: swapHistoryKey(address) })
   }, [refetchBalance, queryClient, address])
 
+  const everSwap = useEverOpened(panel === 'swap')
+  const everReceive = useEverOpened(panel === 'receive')
+  const everSchedule = useEverOpened(panel === 'schedule')
+  const everAssistant = useEverOpened(panel === 'assistant')
+
+  const network = !wallet.isConnected ? 'idle' : wallet.wrongNetwork ? 'wrong' : 'ok'
+  const active: NavKey = panel === 'send' || panel === 'receive' || panel === 'swap' ? panel : 'dashboard'
+  const connecting = wallet.isConnecting || wallet.isReconnecting
+
+  // Send, Receive and Swap need a wallet: without one, the navigation starts the connection instead.
+  const navigate = (key: NavKey) => {
+    if (key === 'dashboard') {
+      setPanel(null)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } else if (!wallet.address) void wallet.connect()
+    else setPanel(key)
+  }
+  const stage = (i: number) => ({ '--i': i }) as React.CSSProperties
+
   return (
-    <div className="min-h-dvh pb-20">
+    <div className="min-h-dvh lg:pl-64">
+      <Sidebar active={active} onNavigate={navigate} onOpenSchedule={() => setPanel('schedule')} onOpenAssistant={() => setPanel('assistant')} network={network} />
       <Header
         theme={theme}
         onToggleTheme={toggle}
         address={wallet.address}
-        connecting={wallet.isConnecting || wallet.isReconnecting}
+        connecting={connecting}
         onConnect={() => void wallet.connect()}
         onDisconnect={wallet.disconnect}
-        network={!wallet.isConnected ? 'idle' : wallet.wrongNetwork ? 'wrong' : 'ok'}
+        network={network}
+        title="Dashboard"
       />
 
-      <main className="mx-auto grid w-full max-w-5xl gap-5 px-4 sm:px-6 lg:grid-cols-5">
-        {wallet.address && (
-          <div className="lg:col-span-5 empty:hidden">
-            <DueBanner schedules={schedules.schedules} now={schedules.now} wrongNetwork={wallet.wrongNetwork} onPay={paySchedule} />
+      <main className="mx-auto w-full max-w-6xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-2 sm:px-6 lg:px-8 lg:pb-12">
+        <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-12">
+          {wallet.wrongNetwork && (
+            <div className="min-w-0 md:col-span-2 lg:col-span-12">
+              <NetworkBanner switching={wallet.isSwitching} onSwitch={() => void wallet.switchNetwork()} />
+            </div>
+          )}
+
+          {wallet.address && (
+            <div className="min-w-0 empty:hidden md:col-span-2 lg:col-span-12">
+              <DueBanner schedules={schedules.schedules} now={schedules.now} wrongNetwork={wallet.wrongNetwork} onPay={paySchedule} />
+            </div>
+          )}
+
+          <div className="rise min-w-0 md:col-span-2 lg:col-span-7" style={stage(0)}>
+            <BalanceHero
+              address={wallet.address}
+              balanceRaw={wallet.wrongNetwork ? undefined : balance.raw}
+              loading={balance.isLoading}
+              balanceError={balance.isError && !wallet.wrongNetwork}
+              wrongNetwork={wallet.wrongNetwork}
+              connecting={connecting}
+              hasWallet={wallet.hasWallet}
+              walletError={wallet.error}
+              onConnect={() => void wallet.connect()}
+              onSend={() => setPanel('send')}
+              onReceive={() => setPanel('receive')}
+              onSwap={() => setPanel('swap')}
+              eurcRaw={tokenBalances.EURC}
+            />
           </div>
-        )}
-        <div className="space-y-5 lg:col-span-2">
-          <div className="rise" style={{ '--i': 0 } as React.CSSProperties}>
-          <BalanceHero
-            address={wallet.address}
-            balanceRaw={wallet.wrongNetwork ? undefined : balance.raw}
-            loading={balance.isLoading}
-            balanceError={balance.isError && !wallet.wrongNetwork}
-            wrongNetwork={wallet.wrongNetwork}
-            connecting={wallet.isConnecting || wallet.isReconnecting}
-            hasWallet={wallet.hasWallet}
-            walletError={wallet.error}
-            onConnect={() => void wallet.connect()}
-            onSend={() => setPanel('send')}
-            onReceive={() => setPanel('receive')}
-            onSwap={() => setPanel('swap')}
-            eurcRaw={tokenBalances.EURC}
-          />
-          </div>
-          <div className="rise" style={{ '--i': 1 } as React.CSSProperties}>
+
+          <div className="rise order-last min-w-0 md:col-span-1 lg:order-none lg:col-span-5" style={stage(1)}>
             <NetworkStatus isConnected={wallet.isConnected} wrongNetwork={wallet.wrongNetwork} switching={wallet.isSwitching} onSwitch={() => void wallet.switchNetwork()} />
           </div>
-          <div className="rise" style={{ '--i': 2 } as React.CSSProperties}>
+
+          <div className="rise min-w-0 md:col-span-2 lg:col-span-12" style={stage(2)}>
+            <ActionCards
+              connected={Boolean(wallet.address)}
+              onConnect={() => void wallet.connect()}
+              onSend={() => setPanel('send')}
+              onReceive={() => setPanel('receive')}
+              onSwap={() => setPanel('swap')}
+            />
+          </div>
+
+          <div className="rise min-w-0 md:col-span-2 lg:col-span-12 xl:col-span-8" style={stage(3)}>
+            <History address={wallet.address} />
+          </div>
+
+          <div className="rise min-w-0 md:col-span-1 lg:col-span-12 xl:col-span-4" style={stage(4)}>
             <ScheduledPayments
               address={wallet.address}
               schedules={schedules.schedules}
@@ -118,15 +176,13 @@ export default function App() {
           </div>
         </div>
 
-        <div className="rise lg:col-span-3" style={{ '--i': 3 } as React.CSSProperties}>
-          <History address={wallet.address} />
-        </div>
+        <footer className="mt-8 text-center text-xs" style={{ color: 'var(--subtle)' }}>
+          {`Running on ${CHAIN_NAME}. Transfers use real USDC and cannot be reversed. `}
+          GalaxyPay never asks for your private key or seed phrase.
+        </footer>
       </main>
 
-      <footer className="mx-auto mt-8 max-w-5xl px-4 text-center text-xs sm:px-6" style={{ color: 'var(--subtle)' }}>
-        {`Running on ${CHAIN_NAME}. Transfers use real USDC and cannot be reversed. `}
-        GalaxyPay never asks for your private key or seed phrase.
-      </footer>
+      <BottomNav active={active} onNavigate={navigate} />
 
       <SendSheet
         open={panel === 'send'}
@@ -140,19 +196,23 @@ export default function App() {
         prefill={sendPrefill}
         onPaid={schedules.markPaid}
       />
-      <SwapSheet
-        open={panel === 'swap'}
-        onClose={() => setPanel(null)}
-        address={wallet.address}
-        nativeRaw={balance.nativeRaw}
-        wrongNetwork={wallet.wrongNetwork}
-        onSwitchNetwork={() => void wallet.switchNetwork()}
-        onSettled={onSettled}
-        prefill={swapPrefill}
-      />
-      <ReceiveSheet open={panel === 'receive'} onClose={() => setPanel(null)} address={wallet.address} />
-      <ScheduleSheet open={panel === 'schedule'} onClose={() => setPanel(null)} owner={wallet.address} onSave={schedules.add} />
-      <AssistantSheet open={panel === 'assistant'} onClose={() => setPanel(null)} address={wallet.address} wrongNetwork={wallet.wrongNetwork} onAction={runAssistantAction} />
+      <Suspense fallback={null}>
+        {everSwap && (
+          <SwapSheet
+            open={panel === 'swap'}
+            onClose={() => setPanel(null)}
+            address={wallet.address}
+            nativeRaw={balance.nativeRaw}
+            wrongNetwork={wallet.wrongNetwork}
+            onSwitchNetwork={() => void wallet.switchNetwork()}
+            onSettled={onSettled}
+            prefill={swapPrefill}
+          />
+        )}
+        {everReceive && <ReceiveSheet open={panel === 'receive'} onClose={() => setPanel(null)} address={wallet.address} />}
+        {everSchedule && <ScheduleSheet open={panel === 'schedule'} onClose={() => setPanel(null)} owner={wallet.address} onSave={schedules.add} />}
+        {everAssistant && <AssistantSheet open={panel === 'assistant'} onClose={() => setPanel(null)} address={wallet.address} wrongNetwork={wallet.wrongNetwork} onAction={runAssistantAction} />}
+      </Suspense>
       {panel === null && <AssistantButton onClick={() => setPanel('assistant')} />}
     </div>
   )

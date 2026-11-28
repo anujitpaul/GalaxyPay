@@ -48,11 +48,16 @@
 
 html {
   background: var(--bg);
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
+  overflow-x: clip;
+  overflow-wrap: break-word;
   font-family: 'DM Sans', sans-serif;
   color: var(--ink);
   background:
@@ -153,6 +158,20 @@ body {
     color: var(--subtle);
   }
 
+  .field {
+    min-height: 44px;
+  }
+
+  .field:focus-visible,
+  .amt-input:focus-visible {
+    outline: none;
+  }
+
+  .inner:focus-within {
+    border-color: var(--focus);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 22%, transparent);
+  }
+
   .field:focus {
     border-color: var(--focus);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent);
@@ -208,4 +227,46 @@ input:focus-visible {
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+
+/* Transactions: cards on narrow containers, a table once the card itself is wide enough. */
+.hx {
+  container-type: inline-size;
+}
+.hx-table {
+  display: none;
+}
+.hx-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.1fr) minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  column-gap: 1rem;
+}
+@container (min-width: 600px) {
+  .hx-cards {
+    display: none;
+  }
+  .hx-table {
+    display: block;
+  }
+}
+
+/* Smooth theme switch. The class is only present for a moment while toggling. */
+html.theme-anim,
+html.theme-anim *,
+html.theme-anim *::before,
+html.theme-anim *::after {
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, fill 0.3s ease, box-shadow 0.3s ease !important;
+}
+
+/* Inputs keep a clearly visible border in both themes. */
+@layer components {
+  .field {
+    border-color: color-mix(in srgb, var(--ink) 24%, transparent);
+  }
+}
+
+img,
+svg {
+  max-width: 100%;
 }

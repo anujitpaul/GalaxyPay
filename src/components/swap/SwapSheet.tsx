@@ -49,7 +49,7 @@ export function SwapSheet({ open, onClose, address, nativeRaw, wrongNetwork, onS
   const busy = phase.state === 'running'
 
   // Assistant prefill: sets the pair and amount once per request, and never over a swap in flight.
-  const [appliedPrefill, setAppliedPrefill] = useState(prefill?.id ?? 0)
+  const [appliedPrefill, setAppliedPrefill] = useState(0)
   if (prefill && prefill.id !== appliedPrefill) {
     setAppliedPrefill(prefill.id)
     if (!busy) {
@@ -167,14 +167,23 @@ export function SwapSheet({ open, onClose, address, nativeRaw, wrongNetwork, onS
           )}
 
           <div className="relative space-y-1.5">
-            <div className="inner p-4">
-              <div className="flex items-center justify-between">
+            <div className="inner p-3.5 sm:p-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
                 <span className="label !mb-0">You pay</span>
-                <span className="text-xs tabular-nums" style={{ color: 'var(--muted)' }}>
+                <span className="flex items-center text-xs tabular-nums" style={{ color: 'var(--muted)' }}>
                   Balance: {balanceIn !== undefined ? formatUsdcDisplay(balanceIn) : '...'}
+                  <button
+                    type="button"
+                    disabled={!balanceIn}
+                    onClick={() => balanceIn !== undefined && setAmount(formatUnits(balanceIn, 6))}
+                    className="ml-1 inline-flex min-h-[44px] min-w-[44px] items-center justify-center font-semibold disabled:opacity-40"
+                    style={{ color: 'var(--focus)' }}
+                  >
+                    Max
+                  </button>
                 </span>
               </div>
-              <div className="mt-2 flex items-center gap-3">
+              <div className="flex items-center gap-2 sm:gap-3">
                 <input
                   id="swap-amount"
                   aria-label="Amount to swap"
@@ -186,18 +195,9 @@ export function SwapSheet({ open, onClose, address, nativeRaw, wrongNetwork, onS
                     const v = e.target.value.replace(/,/g, '.')
                     if (v === '' || /^\d*\.?\d*$/.test(v)) setAmount(v)
                   }}
-                  className="display w-full min-w-0 bg-transparent text-3xl font-bold tabular-nums outline-none placeholder:opacity-40"
+                  className="amt-input display min-h-[44px] w-full min-w-0 bg-transparent text-2xl font-bold tabular-nums outline-none placeholder:opacity-40 sm:text-3xl"
                   style={{ color: 'var(--ink)' }}
                 />
-                <button
-                  type="button"
-                  disabled={!balanceIn}
-                  onClick={() => balanceIn !== undefined && setAmount(formatUnits(balanceIn, 6))}
-                  className="min-h-[44px] px-1 text-xs font-semibold disabled:opacity-40"
-                  style={{ color: 'var(--focus)' }}
-                >
-                  Max
-                </button>
                 <TokenPicker label="From" value={tokenIn} onChange={selectIn} />
               </div>
             </div>
@@ -224,12 +224,12 @@ export function SwapSheet({ open, onClose, address, nativeRaw, wrongNetwork, onS
                   Balance: {balances[tokenOut] !== undefined ? formatUsdcDisplay(balances[tokenOut]) : '...'}
                 </span>
               </div>
-              <div className="mt-2 flex items-center gap-3">
+              <div className="mt-1 flex items-center gap-2 sm:gap-3">
                 <motion.span
                   key={view?.outText ?? 'none'}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="display w-full min-w-0 truncate text-3xl font-bold tabular-nums"
+                  className="display w-full min-w-0 truncate text-2xl font-bold tabular-nums sm:text-3xl"
                   style={{ color: view ? 'var(--ink)' : 'var(--subtle)' }}
                   aria-live="polite"
                 >
@@ -249,34 +249,32 @@ export function SwapSheet({ open, onClose, address, nativeRaw, wrongNetwork, onS
             <Row label="Network fee (USDC)">{view ? view.gasText : '--'}</Row>
             {view?.otherFees.map((f) => <Row key={f.label} label={f.label}>{f.text}</Row>)}
             <div className="px-4 py-3" style={{ borderColor: 'var(--border)' }}>
-              <div className="flex items-center justify-between gap-3">
-                <dt style={{ color: 'var(--muted)' }}>Slippage tolerance</dt>
-                <dd className="flex items-center gap-1.5">
-                  {SLIPPAGE_CHIPS.map((c) => (
-                    <button
-                      key={c}
-                      type="button"
-                      onClick={() => setSlipPct(c)}
-                      aria-pressed={slipPct === c}
-                      className="min-h-[36px] rounded-xl px-2.5 text-xs font-semibold tabular-nums"
-                      style={{ background: slipPct === c ? 'var(--grad)' : 'var(--surface-2)', color: slipPct === c ? '#fff' : 'var(--ink-2)', border: '1px solid var(--border)' }}
-                    >
-                      {c}%
-                    </button>
-                  ))}
-                  <input
-                    aria-label="Custom slippage percent"
-                    inputMode="decimal"
-                    value={SLIPPAGE_CHIPS.includes(slipPct) ? '' : slipPct}
-                    placeholder="Custom"
-                    onChange={(e) => {
-                      const v = e.target.value.replace(/,/g, '.')
-                      if (v === '' || /^\d{0,1}\.?\d{0,2}$/.test(v)) setSlipPct(v)
-                    }}
-                    className="field !w-[72px] !rounded-xl !px-2 !py-1.5 text-center text-xs"
-                  />
-                </dd>
-              </div>
+              <dt style={{ color: 'var(--muted)' }}>Slippage tolerance</dt>
+              <dd className="mt-2 flex flex-wrap items-center gap-1.5">
+                {SLIPPAGE_CHIPS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setSlipPct(c)}
+                    aria-pressed={slipPct === c}
+                    className="min-h-[44px] min-w-[52px] rounded-xl px-3 text-xs font-semibold tabular-nums"
+                    style={{ background: slipPct === c ? 'var(--grad)' : 'var(--surface-2)', color: slipPct === c ? '#fff' : 'var(--ink-2)', border: '1px solid var(--border)' }}
+                  >
+                    {c}%
+                  </button>
+                ))}
+                <input
+                  aria-label="Custom slippage percent"
+                  inputMode="decimal"
+                  value={SLIPPAGE_CHIPS.includes(slipPct) ? '' : slipPct}
+                  placeholder="Custom %"
+                  onChange={(e) => {
+                    const v = e.target.value.replace(/,/g, '.')
+                    if (v === '' || /^\d{0,1}\.?\d{0,2}$/.test(v)) setSlipPct(v)
+                  }}
+                  className="field !min-h-[44px] !w-[92px] !rounded-xl !px-2 !py-1.5 text-center text-xs"
+                />
+              </dd>
               {!slipValid && <p className="mt-1.5 text-xs" style={{ color: 'var(--danger)' }}>Slippage must be between 0.01% and 5%.</p>}
               {slipValid && slippageBps > 100 && <p className="mt-1.5 text-xs" style={{ color: 'var(--warn)' }}>High slippage lets the price move further against you.</p>}
             </div>
@@ -307,11 +305,11 @@ export function SwapSheet({ open, onClose, address, nativeRaw, wrongNetwork, onS
         <div className="space-y-4">
           <div className="text-center">
             <p className="label">You pay</p>
-            <p className="display text-4xl font-bold tabular-nums" style={{ color: 'var(--ink)' }}>
+            <p className="display break-words text-3xl font-bold tabular-nums sm:text-4xl" style={{ color: 'var(--ink)' }}>
               {trimAmount(formatUnits(amountRaw, 6))} <span className="text-lg font-medium" style={{ color: 'var(--subtle)' }}>{tokenIn}</span>
             </p>
             <p className="label mt-3">Estimated to receive</p>
-            <p className="display text-4xl font-bold tabular-nums" style={{ color: 'var(--success)' }}>
+            <p className="display break-words text-3xl font-bold tabular-nums sm:text-4xl" style={{ color: 'var(--success)' }}>
               {view.outText} <span className="text-lg font-medium" style={{ color: 'var(--subtle)' }}>{tokenOut}</span>
             </p>
           </div>
