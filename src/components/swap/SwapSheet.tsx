@@ -25,13 +25,15 @@ interface SwapSheetProps {
   wrongNetwork: boolean
   onSwitchNetwork: () => void
   onSettled: () => void
+  /** Pair and amount prepared by the assistant. Applied once per `id`; never submitted automatically. */
+  prefill?: { id: number; tokenIn: SwapSymbol; tokenOut: SwapSymbol; amount?: string }
 }
 
 type Step = 'form' | 'review' | 'tx'
 const SLIPPAGE_CHIPS = ['0.1', '0.5', '1']
 const BIG_AMOUNT = 100
 
-export function SwapSheet({ open, onClose, address, nativeRaw, wrongNetwork, onSwitchNetwork, onSettled }: SwapSheetProps) {
+export function SwapSheet({ open, onClose, address, nativeRaw, wrongNetwork, onSwitchNetwork, onSettled, prefill }: SwapSheetProps) {
   const { connector } = useAccount()
   const [tokenIn, setTokenIn] = useState<SwapSymbol>('USDC')
   const [tokenOut, setTokenOut] = useState<SwapSymbol>('EURC')
@@ -45,6 +47,18 @@ export function SwapSheet({ open, onClose, address, nativeRaw, wrongNetwork, onS
   const { balances, refetch: refetchBalances } = useTokenBalances(address, open)
   const { phase, run, reset: resetRun } = useSwapExecution(connector, address)
   const busy = phase.state === 'running'
+
+  // Assistant prefill: sets the pair and amount once per request, and never over a swap in flight.
+  const [appliedPrefill, setAppliedPrefill] = useState(prefill?.id ?? 0)
+  if (prefill && prefill.id !== appliedPrefill) {
+    setAppliedPrefill(prefill.id)
+    if (!busy) {
+      setTokenIn(prefill.tokenIn)
+      setTokenOut(prefill.tokenOut)
+      setAmount(prefill.amount ?? '')
+      setStep('form')
+    }
+  }
 
   // ---- inputs -------------------------------------------------------------------
   const amountRaw = useMemo(() => {

@@ -6,15 +6,21 @@ import { History } from '@/components/History'
 import { NetworkStatus } from '@/components/NetworkStatus'
 import { ReceiveSheet } from '@/components/ReceiveSheet'
 import { SendSheet } from '@/components/SendSheet'
+import { AssistantButton, AssistantSheet } from '@/components/assistant/AssistantSheet'
 import { SwapSheet } from '@/components/swap/SwapSheet'
 import { useTheme } from '@/hooks/useTheme'
 import { useUsdcBalance } from '@/hooks/useUsdcBalance'
 import { useWallet } from '@/hooks/useWallet'
 import { historyKey } from '@/hooks/useHistory'
 import { swapHistoryKey } from '@/hooks/useSwapHistory'
+import type { AssistantAction } from '@/lib/assistant'
 import { CHAIN_NAME } from '@/lib/network'
+import type { SwapSymbol } from '@/lib/swapTokens'
 
-type Panel = 'send' | 'receive' | 'swap' | null
+type Panel = 'send' | 'receive' | 'swap' | 'assistant' | null
+
+interface SendPrefill { id: number; to?: string; amount?: string; note?: string }
+interface SwapPrefill { id: number; tokenIn: SwapSymbol; tokenOut: SwapSymbol; amount?: string }
 
 export default function App() {
   const { theme, toggle } = useTheme()
@@ -22,6 +28,21 @@ export default function App() {
   const queryClient = useQueryClient()
   const balance = useUsdcBalance(wallet.address)
   const [panel, setPanel] = useState<Panel>(null)
+  const [sendPrefill, setSendPrefill] = useState<SendPrefill | undefined>()
+  const [swapPrefill, setSwapPrefill] = useState<SwapPrefill | undefined>()
+
+  // The assistant only opens a screen with values filled in. The user still reviews and confirms.
+  const runAssistantAction = (action: AssistantAction) => {
+    if (action.kind === 'send') {
+      setSendPrefill((p) => ({ id: (p?.id ?? 0) + 1, to: action.to, amount: action.amount, note: action.note }))
+      setPanel('send')
+    } else if (action.kind === 'swap') {
+      setSwapPrefill((p) => ({ id: (p?.id ?? 0) + 1, tokenIn: action.tokenIn, tokenOut: action.tokenOut, amount: action.amount }))
+      setPanel('swap')
+    } else {
+      setPanel('receive')
+    }
+  }
 
   const { refetch: refetchBalance } = balance
   const address = wallet.address
@@ -80,6 +101,7 @@ export default function App() {
         wrongNetwork={wallet.wrongNetwork}
         onSwitchNetwork={() => void wallet.switchNetwork()}
         onSettled={onSettled}
+        prefill={sendPrefill}
       />
       <SwapSheet
         open={panel === 'swap'}
@@ -89,8 +111,11 @@ export default function App() {
         wrongNetwork={wallet.wrongNetwork}
         onSwitchNetwork={() => void wallet.switchNetwork()}
         onSettled={onSettled}
+        prefill={swapPrefill}
       />
       <ReceiveSheet open={panel === 'receive'} onClose={() => setPanel(null)} address={wallet.address} />
+      <AssistantSheet open={panel === 'assistant'} onClose={() => setPanel(null)} address={wallet.address} wrongNetwork={wallet.wrongNetwork} onAction={runAssistantAction} />
+      {panel === null && <AssistantButton onClick={() => setPanel('assistant')} />}
     </div>
   )
 }

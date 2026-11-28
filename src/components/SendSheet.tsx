@@ -21,11 +21,13 @@ interface SendSheetProps {
   wrongNetwork: boolean
   onSwitchNetwork: () => void
   onSettled: () => void
+  /** Form values prepared by the assistant. Applied once per `id`; never submitted automatically. */
+  prefill?: { id: number; to?: string; amount?: string; note?: string }
 }
 
 type Step = 'form' | 'review' | 'tx'
 
-export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrongNetwork, onSwitchNetwork, onSettled }: SendSheetProps) {
+export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrongNetwork, onSwitchNetwork, onSettled, prefill }: SendSheetProps) {
   const [recipient, setRecipient] = useState('')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
@@ -44,6 +46,21 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
   const reverted = receipt.data?.status === 'reverted'
   const confirmed = receipt.data?.status === 'success'
   const txPending = step === 'tx' && !confirmed && !reverted
+
+  // Assistant prefill: fills the form once per request, and never over a payment in flight.
+  const [appliedPrefill, setAppliedPrefill] = useState(prefill?.id ?? 0)
+  if (prefill && prefill.id !== appliedPrefill) {
+    setAppliedPrefill(prefill.id)
+    if (!txPending && !walletPending) {
+      setRecipient(prefill.to ?? '')
+      setAmount(prefill.amount ?? '')
+      setNote(prefill.note ?? '')
+      setStep('form')
+      setHash(undefined)
+      setSubmitError(null)
+      setSubmitDetail(null)
+    }
+  }
 
   // ---- validation -------------------------------------------------------------
   const trimmedRecipient = recipient.trim()
