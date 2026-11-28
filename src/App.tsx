@@ -6,13 +6,15 @@ import { History } from '@/components/History'
 import { NetworkStatus } from '@/components/NetworkStatus'
 import { ReceiveSheet } from '@/components/ReceiveSheet'
 import { SendSheet } from '@/components/SendSheet'
+import { SwapSheet } from '@/components/swap/SwapSheet'
 import { useTheme } from '@/hooks/useTheme'
 import { useUsdcBalance } from '@/hooks/useUsdcBalance'
 import { useWallet } from '@/hooks/useWallet'
 import { historyKey } from '@/hooks/useHistory'
+import { swapHistoryKey } from '@/hooks/useSwapHistory'
 import { CHAIN_NAME } from '@/lib/network'
 
-type Panel = 'send' | 'receive' | null
+type Panel = 'send' | 'receive' | 'swap' | null
 
 export default function App() {
   const { theme, toggle } = useTheme()
@@ -26,6 +28,7 @@ export default function App() {
   const onSettled = useCallback(() => {
     void refetchBalance()
     void queryClient.invalidateQueries({ queryKey: historyKey(address) })
+    void queryClient.invalidateQueries({ queryKey: swapHistoryKey(address) })
   }, [refetchBalance, queryClient, address])
 
   return (
@@ -53,6 +56,7 @@ export default function App() {
             onConnect={() => void wallet.connect()}
             onSend={() => setPanel('send')}
             onReceive={() => setPanel('receive')}
+            onSwap={() => setPanel('swap')}
           />
           <NetworkStatus isConnected={wallet.isConnected} wrongNetwork={wallet.wrongNetwork} switching={wallet.isSwitching} onSwitch={() => void wallet.switchNetwork()} />
         </div>
@@ -72,6 +76,15 @@ export default function App() {
         onClose={() => setPanel(null)}
         address={wallet.address}
         balanceRaw={balance.raw}
+        nativeRaw={balance.nativeRaw}
+        wrongNetwork={wallet.wrongNetwork}
+        onSwitchNetwork={() => void wallet.switchNetwork()}
+        onSettled={onSettled}
+      />
+      <SwapSheet
+        open={panel === 'swap'}
+        onClose={() => setPanel(null)}
+        address={wallet.address}
         nativeRaw={balance.nativeRaw}
         wrongNetwork={wallet.wrongNetwork}
         onSwitchNetwork={() => void wallet.switchNetwork()}

@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, Check, Copy, Wallet } from 'lucide-react'
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Check, Copy, Wallet } from 'lucide-react'
 import { TokenUSDC } from '@web3icons/react'
 import { useState } from 'react'
 import { copyText, formatUsdcDisplay, shortAddress } from '@/lib/format'
@@ -16,10 +16,11 @@ interface BalanceHeroProps {
   onConnect: () => void
   onSend: () => void
   onReceive: () => void
+  onSwap: () => void
 }
 
 export function BalanceHero(props: BalanceHeroProps) {
-  const { address, balanceRaw, loading, balanceError, wrongNetwork, connecting, hasWallet, walletError, onConnect, onSend, onReceive } = props
+  const { address, balanceRaw, loading, balanceError, wrongNetwork, connecting, hasWallet, walletError, onConnect, onSend, onReceive, onSwap } = props
   const [copied, setCopied] = useState(false)
   const connected = Boolean(address)
 
@@ -76,18 +77,21 @@ export function BalanceHero(props: BalanceHeroProps) {
               {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
             </button>
 
-            <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="mt-5 grid grid-cols-3 gap-2.5 sm:gap-3">
               <button type="button" className="btn-light" onClick={onSend} disabled={wrongNetwork}>
                 <ArrowUpRight className="size-4" /> Send
               </button>
               <button type="button" className="btn-glass" onClick={onReceive} disabled={wrongNetwork}>
                 <ArrowDownLeft className="size-4" /> Receive
               </button>
+              <button type="button" className="btn-glass" onClick={onSwap} disabled={wrongNetwork}>
+                <ArrowLeftRight className="size-4" /> Swap
+              </button>
             </div>
           </>
         ) : (
           <>
-            <h1 className="display mt-3 text-balance text-3xl font-bold sm:text-4xl">Send and receive USDC across the galaxy.</h1>
+            <h1 className="display mt-3 text-balance text-3xl font-bold sm:text-4xl">Send, receive and swap USDC across the galaxy.</h1>
             <p className="mt-2 max-w-sm text-pretty text-sm" style={{ color: 'rgba(255,255,255,0.78)' }}>
               Connect MetaMask to see your live USDC balance on {CHAIN_NAME}. GalaxyPay never asks for your keys or seed phrase.
             </p>
