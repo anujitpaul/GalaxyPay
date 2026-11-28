@@ -9,6 +9,7 @@ import { describeError } from '@/lib/errors'
 import { formatUsdcDisplay, shortAddress } from '@/lib/format'
 import { CHAIN_NAME, TARGET_CHAIN_ID, txUrl, USDC_ADDRESS } from '@/lib/network'
 import { saveNote } from '@/lib/notes'
+import { toRaw } from '@/lib/swapTokens'
 import { checkRpc, checkWalletRpc, exactError, PreflightError, prepareTransfer, readWalletChainId } from '@/lib/preflight'
 import { Amount, formatUsdc, gasTokenDecimalsFor, parseAmount, usdcToGasToken } from '@/onchain-money'
 
@@ -22,12 +23,14 @@ interface SendSheetProps {
   onSwitchNetwork: () => void
   onSettled: () => void
   /** Form values prepared by the assistant. Applied once per `id`; never submitted automatically. */
-  prefill?: { id: number; to?: string; amount?: string; note?: string }
+  prefill?: { id: number; to?: string; amount?: string; note?: string; scheduleId?: string }
+  /** A recurring payment was paid and its receipt confirmed onchain with the scheduled recipient and amount. */
+  onPaid?: (scheduleId: string, hash: `0x${string}`) => void
 }
 
 type Step = 'form' | 'review' | 'tx'
 
-export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrongNetwork, onSwitchNetwork, onSettled, prefill }: SendSheetProps) {
+export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrongNetwork, onSwitchNetwork, onSettled, prefill, onPaid }: SendSheetProps) {
   const [recipient, setRecipient] = useState('')
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
@@ -36,6 +39,7 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitDetail, setSubmitDetail] = useState<string | null>(null)
   const [stage, setStage] = useState<string | null>(null)
+  const [scheduleId, setScheduleId] = useState<string | null>(null)
   const submitting = useRef(false)
   const settledFor = useRef<string | null>(null)
 
@@ -55,6 +59,7 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
       setRecipient(prefill.to ?? '')
       setAmount(prefill.amount ?? '')
       setNote(prefill.note ?? '')
+      setScheduleId(prefill.scheduleId ?? null)
       setStep('form')
       setHash(undefined)
       setSubmitError(null)
@@ -113,6 +118,7 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
     setSubmitError(null)
     setSubmitDetail(null)
     setStage(null)
+    setScheduleId(null)
     submitting.current = false
     settledFor.current = null
     resetWrite()
@@ -129,13 +135,17 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
     if (confirmed) {
       settledFor.current = hash
       toast.success('USDC sent')
+      // Mark a recurring payment as paid only for the exact recipient and amount it was prepared with.
+      if (scheduleId && onPaid && prefill?.to && prefill.amount && to && parsed.value && prefill.to.toLowerCase() === to.toLowerCase() && toRaw(prefill.amount) === parsed.value.raw) {
+        onPaid(scheduleId, hash)
+      }
       onSettled()
       setTimeout(onSettled, 5000) // the explorer index can trail the chain by a few seconds
     } else if (reverted) {
       settledFor.current = hash
       toast.error('Transfer failed onchain')
     }
-  }, [hash, confirmed, reverted, onSettled])
+  }, [hash, confirmed, reverted, onSettled, scheduleId, onPaid, prefill, to, parsed.value])
 
   const submit = async () => {
     // One submission at a time: the ref blocks a second click before React re-renders.

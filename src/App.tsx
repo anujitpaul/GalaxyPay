@@ -7,20 +7,24 @@ import { NetworkStatus } from '@/components/NetworkStatus'
 import { ReceiveSheet } from '@/components/ReceiveSheet'
 import { SendSheet } from '@/components/SendSheet'
 import { AssistantButton, AssistantSheet } from '@/components/assistant/AssistantSheet'
+import { DueBanner, ScheduledPayments } from '@/components/schedules/ScheduledPayments'
+import { ScheduleSheet } from '@/components/schedules/ScheduleSheet'
 import { SwapSheet } from '@/components/swap/SwapSheet'
 import { useTheme } from '@/hooks/useTheme'
+import { useSchedules } from '@/hooks/useSchedules'
 import { useTokenBalances } from '@/hooks/useTokenBalances'
 import { useUsdcBalance } from '@/hooks/useUsdcBalance'
 import { useWallet } from '@/hooks/useWallet'
 import { historyKey } from '@/hooks/useHistory'
 import { swapHistoryKey } from '@/hooks/useSwapHistory'
 import type { AssistantAction } from '@/lib/assistant'
+import type { Schedule } from '@/lib/schedules'
 import { CHAIN_NAME } from '@/lib/network'
 import type { SwapSymbol } from '@/lib/swapTokens'
 
-type Panel = 'send' | 'receive' | 'swap' | 'assistant' | null
+type Panel = 'send' | 'receive' | 'swap' | 'assistant' | 'schedule' | null
 
-interface SendPrefill { id: number; to?: string; amount?: string; note?: string }
+interface SendPrefill { id: number; to?: string; amount?: string; note?: string; scheduleId?: string }
 interface SwapPrefill { id: number; tokenIn: SwapSymbol; tokenOut: SwapSymbol; amount?: string }
 
 export default function App() {
@@ -29,6 +33,7 @@ export default function App() {
   const queryClient = useQueryClient()
   const balance = useUsdcBalance(wallet.address)
   const { balances: tokenBalances } = useTokenBalances(wallet.address)
+  const schedules = useSchedules(wallet.address)
   const [panel, setPanel] = useState<Panel>(null)
   const [sendPrefill, setSendPrefill] = useState<SendPrefill | undefined>()
   const [swapPrefill, setSwapPrefill] = useState<SwapPrefill | undefined>()
@@ -44,6 +49,12 @@ export default function App() {
     } else {
       setPanel('receive')
     }
+  }
+
+  // A recurring payment opens the normal Send form, filled in. The user reviews and confirms in their wallet.
+  const paySchedule = (s: Schedule) => {
+    setSendPrefill((p) => ({ id: (p?.id ?? 0) + 1, to: s.to, amount: s.amount, note: s.note, scheduleId: s.id }))
+    setPanel('send')
   }
 
   const { refetch: refetchBalance } = balance
@@ -67,6 +78,11 @@ export default function App() {
       />
 
       <main className="mx-auto grid w-full max-w-5xl gap-5 px-4 sm:px-6 lg:grid-cols-5">
+        {wallet.address && (
+          <div className="lg:col-span-5 empty:hidden">
+            <DueBanner schedules={schedules.schedules} now={schedules.now} wrongNetwork={wallet.wrongNetwork} onPay={paySchedule} />
+          </div>
+        )}
         <div className="space-y-5 lg:col-span-2">
           <div className="rise" style={{ '--i': 0 } as React.CSSProperties}>
           <BalanceHero
@@ -88,9 +104,21 @@ export default function App() {
           <div className="rise" style={{ '--i': 1 } as React.CSSProperties}>
             <NetworkStatus isConnected={wallet.isConnected} wrongNetwork={wallet.wrongNetwork} switching={wallet.isSwitching} onSwitch={() => void wallet.switchNetwork()} />
           </div>
+          <div className="rise" style={{ '--i': 2 } as React.CSSProperties}>
+            <ScheduledPayments
+              address={wallet.address}
+              schedules={schedules.schedules}
+              now={schedules.now}
+              wrongNetwork={wallet.wrongNetwork}
+              onNew={() => setPanel('schedule')}
+              onPay={paySchedule}
+              onTogglePause={schedules.setPaused}
+              onDelete={schedules.remove}
+            />
+          </div>
         </div>
 
-        <div className="rise lg:col-span-3" style={{ '--i': 2 } as React.CSSProperties}>
+        <div className="rise lg:col-span-3" style={{ '--i': 3 } as React.CSSProperties}>
           <History address={wallet.address} />
         </div>
       </main>
@@ -110,6 +138,7 @@ export default function App() {
         onSwitchNetwork={() => void wallet.switchNetwork()}
         onSettled={onSettled}
         prefill={sendPrefill}
+        onPaid={schedules.markPaid}
       />
       <SwapSheet
         open={panel === 'swap'}
@@ -122,6 +151,7 @@ export default function App() {
         prefill={swapPrefill}
       />
       <ReceiveSheet open={panel === 'receive'} onClose={() => setPanel(null)} address={wallet.address} />
+      <ScheduleSheet open={panel === 'schedule'} onClose={() => setPanel(null)} owner={wallet.address} onSave={schedules.add} />
       <AssistantSheet open={panel === 'assistant'} onClose={() => setPanel(null)} address={wallet.address} wrongNetwork={wallet.wrongNetwork} onAction={runAssistantAction} />
       {panel === null && <AssistantButton onClick={() => setPanel('assistant')} />}
     </div>
