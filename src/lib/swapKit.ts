@@ -13,12 +13,19 @@ import type { SwapSymbol } from '@/lib/swapTokens'
  */
 let kitPromise: Promise<AppKit> | null = null
 function getKit(): Promise<AppKit> {
-  kitPromise ??= import('@circle-fin/app-kit').then((m) => new m.AppKit())
+  kitPromise ??= import('@circle-fin/app-kit')
+    .then((m) => new m.AppKit())
+    .catch((e: unknown) => {
+      kitPromise = null // do not cache a failed load
+      throw new Error(`Circle App Kit could not be loaded (${e instanceof Error ? e.message : String(e)}). Reload the page. If it keeps failing, the app build is out of date.`)
+    })
   return kitPromise
 }
 
 async function adapterFor(connector: Connector) {
-  const { createViemAdapterFromProvider } = await import('@circle-fin/adapter-viem-v2')
+  const { createViemAdapterFromProvider } = await import('@circle-fin/adapter-viem-v2').catch((e: unknown) => {
+    throw new Error(`The Circle wallet adapter could not be loaded (${e instanceof Error ? e.message : String(e)}). Reload the page.`)
+  })
   const provider = (await connector.getProvider()) as EIP1193Provider
   return createViemAdapterFromProvider({ provider })
 }

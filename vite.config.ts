@@ -24,6 +24,12 @@ export default defineConfig({
       'viem',
       'viem/chains',
       'connectkit',
+      // Pre-bundled up front. When these were only reached through a dynamic import, Vite found
+      // them mid-session, re-optimized, and the browser's old module URLs failed to fetch.
+      '@circle-fin/app-kit',
+      '@circle-fin/adapter-viem-v2',
+      '@web3icons/react',
+      'qrcode',
       'framer-motion',
       'lucide-react',
       'sonner',
