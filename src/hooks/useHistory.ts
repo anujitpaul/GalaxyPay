@@ -46,7 +46,7 @@ async function fetchHistory(address: string): Promise<HistoryItem[]> {
     if (!/^\d+$/.test(value)) continue
     const sent = from.toLowerCase() === me
     out.push({
-      key: `${row.transaction_hash}:${String(row.log_index ?? '')}`,
+      key: `${row.transaction_hash}:${typeof row.log_index === 'number' || typeof row.log_index === 'string' ? row.log_index : ''}`,
       type: sent ? 'sent' : 'received',
       amountRaw: BigInt(value),
       counterparty: sent ? to : from,

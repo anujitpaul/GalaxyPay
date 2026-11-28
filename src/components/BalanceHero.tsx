@@ -67,7 +67,7 @@ export function BalanceHero(props: BalanceHeroProps) {
 
             <button
               type="button"
-              onClick={copy}
+              onClick={() => void copy()}
               className="mono mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3 text-xs transition-colors hover:bg-white/10"
               style={{ border: '1px solid rgba(255,255,255,0.22)' }}
               aria-label="Copy wallet address"

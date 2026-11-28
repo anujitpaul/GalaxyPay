@@ -18,7 +18,7 @@ export function History({ address }: { address?: `0x${string}` }) {
           Recent transactions
         </h2>
         {address && (
-          <button type="button" onClick={() => refetch()} aria-label="Refresh transactions" className="flex size-11 items-center justify-center rounded-xl hover:bg-[var(--surface-2)]" style={{ color: 'var(--muted)' }}>
+          <button type="button" onClick={() => void refetch()} aria-label="Refresh transactions" className="flex size-11 items-center justify-center rounded-xl hover:bg-[var(--surface-2)]" style={{ color: 'var(--muted)' }}>
             <RefreshCw className={`size-4 ${isFetching ? 'animate-spin' : ''}`} />
           </button>
         )}
@@ -38,7 +38,7 @@ export function History({ address }: { address?: `0x${string}` }) {
             title="History is unavailable"
             body="The Arc explorer index could not be reached, so no transactions are shown. Your balance and transfers are not affected."
             action={
-              <button type="button" onClick={() => refetch()} className="btn-ghost mt-4">
+              <button type="button" onClick={() => void refetch()} className="btn-ghost mt-4">
                 Try again
               </button>
             }

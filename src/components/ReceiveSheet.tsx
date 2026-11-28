@@ -13,26 +13,24 @@ interface ReceiveSheetProps {
 }
 
 export function ReceiveSheet({ open, onClose, address }: ReceiveSheetProps) {
-  const [qr, setQr] = useState<string | null>(null)
-  const [qrFailed, setQrFailed] = useState(false)
+  const [qrState, setQrState] = useState<{ address: string; url: string | null; failed: boolean } | null>(null)
   const [copied, setCopied] = useState(false)
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
   // The QR payload is exactly the connected wallet address.
   useEffect(() => {
-    if (!open || !address) {
-      setQr(null)
-      return
-    }
+    if (!open || !address) return
     let cancelled = false
-    setQrFailed(false)
     QRCode.toDataURL(address, { width: 480, margin: 1, errorCorrectionLevel: 'M', color: { dark: '#12153a', light: '#ffffff' } })
-      .then((url) => !cancelled && setQr(url))
-      .catch(() => !cancelled && setQrFailed(true))
+      .then((url) => !cancelled && setQrState({ address, url, failed: false }))
+      .catch(() => !cancelled && setQrState({ address, url: null, failed: true }))
     return () => {
       cancelled = true
     }
   }, [open, address])
+  const current = open && address && qrState?.address === address ? qrState : null
+  const qr = current?.url ?? null
+  const qrFailed = current?.failed ?? false
 
   const copy = async () => {
     if (!address) return
@@ -94,12 +92,12 @@ export function ReceiveSheet({ open, onClose, address }: ReceiveSheetProps) {
           </p>
 
           <div className={`mt-5 grid w-full gap-3 ${canShare ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            <button type="button" onClick={copy} className="btn-primary">
+            <button type="button" onClick={() => void copy()} className="btn-primary">
               {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
               {copied ? 'Copied' : 'Copy address'}
             </button>
             {canShare && (
-              <button type="button" onClick={share} className="btn-ghost">
+              <button type="button" onClick={() => void share()} className="btn-ghost">
                 <Share2 className="size-4" /> Share
               </button>
             )}

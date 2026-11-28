@@ -1,22 +1,20 @@
 /**
- * wagmi configuration
- * Built with Arc Studio — https://studio.arc.io
+ * wagmi configuration: Arc Mainnet only. The transport is the same one the
+ * standalone public client uses, so reads, gas estimates and receipts hit one RPC setup.
  */
 
-import { http, createConfig } from 'wagmi'
-import { mainnet } from 'wagmi/chains'
-import { arcTestnet } from 'viem/chains'
+import { createConfig } from 'wagmi'
 import { injected } from 'wagmi/connectors'
+import { createArcTransport, PRIMARY_RPC_URL, TARGET_CHAIN, TARGET_CHAIN_ID } from '@/lib/network'
 import { registerChain } from './tracing'
 
 // Pre-register chain RPC URLs so trace events show correct chain names immediately
-registerChain(arcTestnet.id, arcTestnet.rpcUrls.default.http[0])
+registerChain(TARGET_CHAIN_ID, PRIMARY_RPC_URL)
 
 export const config = createConfig({
-  chains: [arcTestnet, mainnet], // mainnet needed for ENS resolution
+  chains: [TARGET_CHAIN],
   connectors: [injected()],
   transports: {
-    [arcTestnet.id]: http(),
-    [mainnet.id]: http(), // ENS resolution uses mainnet
+    [TARGET_CHAIN_ID]: createArcTransport(),
   },
 })

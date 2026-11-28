@@ -10,7 +10,7 @@ import { useTheme } from '@/hooks/useTheme'
 import { useUsdcBalance } from '@/hooks/useUsdcBalance'
 import { useWallet } from '@/hooks/useWallet'
 import { historyKey } from '@/hooks/useHistory'
-import { CHAIN_NAME, IS_TESTNET } from '@/lib/network'
+import { CHAIN_NAME } from '@/lib/network'
 
 type Panel = 'send' | 'receive' | null
 
@@ -35,7 +35,7 @@ export default function App() {
         onToggleTheme={toggle}
         address={wallet.address}
         connecting={wallet.isConnecting || wallet.isReconnecting}
-        onConnect={wallet.connect}
+        onConnect={() => void wallet.connect()}
         onDisconnect={wallet.disconnect}
       />
 
@@ -50,11 +50,11 @@ export default function App() {
             connecting={wallet.isConnecting || wallet.isReconnecting}
             hasWallet={wallet.hasWallet}
             walletError={wallet.error}
-            onConnect={wallet.connect}
+            onConnect={() => void wallet.connect()}
             onSend={() => setPanel('send')}
             onReceive={() => setPanel('receive')}
           />
-          <NetworkStatus isConnected={wallet.isConnected} wrongNetwork={wallet.wrongNetwork} switching={wallet.isSwitching} onSwitch={wallet.switchNetwork} />
+          <NetworkStatus isConnected={wallet.isConnected} wrongNetwork={wallet.wrongNetwork} switching={wallet.isSwitching} onSwitch={() => void wallet.switchNetwork()} />
         </div>
 
         <div className="lg:col-span-3">
@@ -63,7 +63,7 @@ export default function App() {
       </main>
 
       <footer className="mx-auto mt-8 max-w-5xl px-4 text-center text-xs sm:px-6" style={{ color: 'var(--subtle)' }}>
-        {IS_TESTNET ? `Running on ${CHAIN_NAME}. Testnet USDC has no real value. ` : ''}
+        {`Running on ${CHAIN_NAME}. Transfers use real USDC and cannot be reversed. `}
         GalaxyPay never asks for your private key or seed phrase.
       </footer>
 
@@ -74,7 +74,7 @@ export default function App() {
         balanceRaw={balance.raw}
         nativeRaw={balance.nativeRaw}
         wrongNetwork={wallet.wrongNetwork}
-        onSwitchNetwork={wallet.switchNetwork}
+        onSwitchNetwork={() => void wallet.switchNetwork()}
         onSettled={onSettled}
       />
       <ReceiveSheet open={panel === 'receive'} onClose={() => setPanel(null)} address={wallet.address} />

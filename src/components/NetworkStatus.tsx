@@ -1,6 +1,6 @@
 import { AlertTriangle, Loader2 } from 'lucide-react'
 import { useBlockNumber } from 'wagmi'
-import { CHAIN_NAME, IS_TESTNET, TARGET_CHAIN_ID } from '@/lib/network'
+import { CHAIN_NAME, TARGET_CHAIN_ID } from '@/lib/network'
 
 interface NetworkStatusProps {
   isConnected: boolean
@@ -21,11 +21,9 @@ export function NetworkStatus({ isConnected, wrongNetwork, switching, onSwitch }
     <section className="card p-5" aria-label="Network status">
       <div className="flex items-center justify-between">
         <span className="label !mb-0">Network</span>
-        {IS_TESTNET && (
-          <span className="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase" style={{ background: 'var(--surface-2)', color: 'var(--muted)', letterSpacing: '0.08em' }}>
-            Testnet
-          </span>
-        )}
+        <span className="rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase" style={{ background: 'var(--surface-2)', color: 'var(--muted)', letterSpacing: '0.08em' }}>
+          Mainnet
+        </span>
       </div>
 
       <div className="mt-3 flex items-center gap-2.5">

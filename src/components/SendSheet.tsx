@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { erc20Abi, getAddress, isAddress, zeroAddress } from 'viem'
-import { useWaitForTransactionReceipt, useWriteContract } from 'wagmi'
+import { useAccount, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi'
 import { AlertTriangle, ArrowRight, Check, ExternalLink, Loader2, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { Sheet } from '@/components/Sheet'
@@ -9,6 +9,7 @@ import { describeError } from '@/lib/errors'
 import { formatUsdcDisplay, shortAddress } from '@/lib/format'
 import { CHAIN_NAME, TARGET_CHAIN_ID, txUrl, USDC_ADDRESS } from '@/lib/network'
 import { saveNote } from '@/lib/notes'
+import { checkRpc, checkWalletRpc, exactError, PreflightError, prepareTransfer, readWalletChainId } from '@/lib/preflight'
 import { Amount, formatUsdc, gasTokenDecimalsFor, parseAmount, usdcToGasToken } from '@/onchain-money'
 
 interface SendSheetProps {
@@ -31,9 +32,13 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
   const [step, setStep] = useState<Step>('form')
   const [hash, setHash] = useState<`0x${string}` | undefined>()
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const [submitDetail, setSubmitDetail] = useState<string | null>(null)
+  const [stage, setStage] = useState<string | null>(null)
   const submitting = useRef(false)
   const settledFor = useRef<string | null>(null)
 
+  const { connector } = useAccount()
+  const { switchChainAsync } = useSwitchChain()
   const { writeContractAsync, isPending: walletPending, reset: resetWrite } = useWriteContract()
   const receipt = useWaitForTransactionReceipt({ hash, chainId: TARGET_CHAIN_ID, query: { enabled: Boolean(hash) } })
   const reverted = receipt.data?.status === 'reverted'
@@ -89,6 +94,8 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
     setStep('form')
     setHash(undefined)
     setSubmitError(null)
+    setSubmitDetail(null)
+    setStage(null)
     submitting.current = false
     settledFor.current = null
     resetWrite()
@@ -114,32 +121,78 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
   }, [hash, confirmed, reverted, onSettled])
 
   const submit = async () => {
-    if (submitting.current || hash || !to || !parsed.value) return
+    // One submission at a time: the ref blocks a second click before React re-renders.
+    if (submitting.current || hash || !to || !parsed.value || !address || !connector) return
     submitting.current = true
     setSubmitError(null)
+    setSubmitDetail(null)
     try {
+      setStage('Checking the Arc Mainnet RPC...')
+      await checkRpc()
+
+      // Verify the wallet's network before every transfer; ask for a switch if it is wrong.
+      setStage('Checking your wallet network...')
+      const provider = (await connector.getProvider()) as Parameters<typeof readWalletChainId>[0]
+      let walletChain = await readWalletChainId(provider)
+      if (walletChain !== TARGET_CHAIN_ID) {
+        setStage(`Switch your wallet to ${CHAIN_NAME}...`)
+        try {
+          await switchChainAsync({ chainId: TARGET_CHAIN_ID })
+        } catch (e) {
+          const { rejected } = describeError(e)
+          throw new PreflightError(
+            rejected ? `Network switch cancelled. Switch to ${CHAIN_NAME} to send. Nothing was sent.` : `Could not switch your wallet to ${CHAIN_NAME}. Nothing was sent.`,
+            rejected ? undefined : exactError(e),
+          )
+        }
+        walletChain = await readWalletChainId(provider)
+        if (walletChain !== TARGET_CHAIN_ID) {
+          throw new PreflightError(`Your wallet is still on chain ID ${walletChain}. Switch to ${CHAIN_NAME} (chain ID ${TARGET_CHAIN_ID}). Nothing was sent.`)
+        }
+      }
+
+      setStage('Checking your wallet RPC...')
+      await checkWalletRpc(provider, address)
+
+      setStage('Reading nonce and estimating gas...')
+      const prepared = await prepareTransfer(address, to, parsed.value.raw)
+
+      setStage('Confirm in your wallet...')
       const sent = await writeContractAsync({
         address: USDC_ADDRESS,
         abi: erc20Abi,
         functionName: 'transfer',
         args: [to, parsed.value.raw],
         chainId: TARGET_CHAIN_ID,
+        nonce: prepared.nonce,
+        gas: prepared.gas,
+        ...(prepared.maxFeePerGas !== undefined && prepared.maxPriorityFeePerGas !== undefined
+          ? { maxFeePerGas: prepared.maxFeePerGas, maxPriorityFeePerGas: prepared.maxPriorityFeePerGas }
+          : {}),
       })
       saveNote(sent, note)
       setHash(sent)
       setStep('tx')
     } catch (e) {
-      const { rejected, message } = describeError(e)
-      setSubmitError(rejected ? 'You rejected the request in your wallet. Nothing was sent.' : message)
+      if (e instanceof PreflightError) {
+        setSubmitError(e.message)
+        setSubmitDetail(e.detail ?? null)
+      } else {
+        const { rejected, message } = describeError(e)
+        setSubmitError(rejected ? 'You rejected the request in your wallet. Nothing was sent.' : message)
+        setSubmitDetail(rejected ? null : exactError(e))
+      }
     } finally {
+      setStage(null)
       submitting.current = false
     }
   }
 
-  const reviewBlocked = quote.status !== 'ready' || gasShort || wrongNetwork || nativeRaw === undefined
+  const busy = stage !== null || walletPending
+  const reviewBlocked = quote.status !== 'ready' || gasShort || nativeRaw === undefined
 
   return (
-    <Sheet open={open} onClose={close} title={step === 'review' ? 'Review payment' : step === 'tx' ? 'Payment status' : 'Send USDC'} locked={walletPending}>
+    <Sheet open={open} onClose={close} title={step === 'review' ? 'Review payment' : step === 'tx' ? 'Payment status' : 'Send USDC'} locked={busy}>
       {step === 'form' && (
         <div className="space-y-4">
           {wrongNetwork && (
@@ -239,17 +292,22 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
           {quote.status === 'error' && <Alert tone="danger">This transfer would fail: {quote.message}</Alert>}
           {gasShort && <Alert tone="danger">Not enough USDC left to pay the network fee. Go back and send a slightly smaller amount.</Alert>}
           {nativeRaw === undefined && <Alert tone="warn">Could not read your gas balance yet. Wait a moment and try again.</Alert>}
-          {wrongNetwork && <Alert tone="warn">Switch your wallet to {CHAIN_NAME} to continue.</Alert>}
-          {submitError && <Alert tone="danger">{submitError}</Alert>}
+          {wrongNetwork && <Alert tone="warn">Your wallet is on another network. Sending will ask it to switch to {CHAIN_NAME}.</Alert>}
+          {submitError && (
+            <Alert tone="danger">
+              {submitError}
+              {submitDetail && <span className="mono mt-1.5 block break-all text-[11px] opacity-80">RPC error: {submitDetail}</span>}
+            </Alert>
+          )}
 
           <p className="text-center text-xs" style={{ color: 'var(--muted)' }}>
             Your wallet will ask you to confirm. Transfers are final and cannot be reversed.
           </p>
 
           <div className="grid grid-cols-[auto_1fr] gap-3">
-            <button type="button" onClick={() => { setStep('form'); setSubmitError(null) }} disabled={walletPending} className="btn-ghost">Back</button>
-            <button type="button" onClick={submit} disabled={reviewBlocked || walletPending} className="btn-primary">
-              {walletPending ? <><Loader2 className="size-4 animate-spin" /> Confirm in wallet...</> : `Send ${formatUsdcDisplay(parsed.value.raw)} USDC`}
+            <button type="button" onClick={() => { setStep('form'); setSubmitError(null); setSubmitDetail(null) }} disabled={busy} className="btn-ghost">Back</button>
+            <button type="button" onClick={() => void submit()} disabled={reviewBlocked || busy} className="btn-primary">
+              {busy ? <><Loader2 className="size-4 animate-spin" /> {stage ?? 'Confirm in wallet...'}</> : `Send ${formatUsdcDisplay(parsed.value.raw)} USDC`}
             </button>
           </div>
         </div>
@@ -267,7 +325,7 @@ export function SendSheet({ open, onClose, address, balanceRaw, nativeRaw, wrong
             {confirmed ? <Check className="size-8" /> : reverted ? <XCircle className="size-8" /> : <Loader2 className="size-8 animate-spin" />}
           </div>
           <h3 className="display mt-4 text-2xl font-bold" style={{ color: 'var(--ink)' }}>
-            {confirmed ? 'Payment confirmed' : reverted ? 'Payment failed' : 'Confirming on Arc...'}
+            {confirmed ? 'Payment confirmed' : reverted ? 'Payment failed' : 'Confirming on Arc Mainnet...'}
           </h3>
           <p className="mt-1 text-pretty text-sm" style={{ color: 'var(--muted)' }}>
             {confirmed
